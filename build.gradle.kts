@@ -90,6 +90,8 @@ tasks.register("buildAll") {
 }
 
 fun Project.configureBaseExtension() {
+    // The core (Vector) libraries require API 37.2 or newer (material3 1.5.0).
+    extensions.findByType(com.android.build.api.dsl.CommonExtension::class)?.compileSdkMinor = 2
     extensions.findByType(BaseExtension::class)?.run {
         compileSdkVersion(androidCompileSdkVersion)
         ndkVersion = androidCompileNdkVersion
