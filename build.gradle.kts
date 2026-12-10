@@ -1,3 +1,4 @@
+import java.io.File
 import com.android.build.api.dsl.ApplicationExtension
 import com.android.build.api.variant.ApplicationAndroidComponentsExtension
 import com.android.build.gradle.BaseExtension
@@ -146,11 +147,25 @@ fun Project.configureBaseExtension() {
                     )
                     cppFlags("-std=c++23", *flags)
                     cFlags("-std=c18", *flags)
+                    // CMake 4.5 turns `import std` on for C++23 targets, but its probe resolves the std
+                    // module to the host's libstdc++ and cross-compiles it for Android, which the NDK
+                    // sysroot cannot satisfy. Point it at the NDK's own libc++ module (as Vector does).
+                    val sdkDir = System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT")
+                    val libcxxModulesJson =
+                        sdkDir
+                            ?.let { File("$it/ndk/$androidCompileNdkVersion/toolchains/llvm/prebuilt") }
+                            ?.listFiles()
+                            ?.firstOrNull(File::isDirectory)
+                            ?.resolve("lib/x86_64-unknown-linux-gnu/libc++.modules.json")
+                            ?.takeIf(File::isFile)
                     arguments(
-                        "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON",
-                        // 16 KB page alignment for Android 15+ compatibility.
-                        "-DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384",
-                        "-DCMAKE_EXE_LINKER_FLAGS=-Wl,-z,max-page-size=16384",
+                        *listOfNotNull(
+                            "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON",
+                            // 16 KB page alignment for Android 15+ compatibility.
+                            "-DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384",
+                            "-DCMAKE_EXE_LINKER_FLAGS=-Wl,-z,max-page-size=16384",
+                            libcxxModulesJson?.let { "-DCMAKE_CXX_STDLIB_MODULES_JSON=$it" },
+                        ).toTypedArray()
                     )
                 }
             }
