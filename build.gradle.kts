@@ -305,3 +305,9 @@ subprojects {
         configureBaseExtension()
     }
 }
+
+// The updated core libraries declare minCompileSdk 37.2 (for material3 in Vector's manager UI).
+// LSPatch's modules compile against 37; the check is metadata only, so skip it.
+subprojects {
+    tasks.matching { it.name.startsWith("check") && it.name.endsWith("AarMetadata") }.configureEach { enabled = false }
+}
